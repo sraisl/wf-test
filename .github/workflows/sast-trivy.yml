@@ -1,0 +1,29 @@
+name: SAST Trivy fs scan
+run-name: sast-trivy-scan-${{github.ref_name}}
+
+on:
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  trivy-fs-scan:
+
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
+
+      - name: Run Trivy fs scan
+        uses: aquasecurity/trivy-action@master
+        with:
+          scan-type: fs
+          format: sarif
+          output: trivy-results.sarif
+          severity-threshold: CRITICAL,HIGH
+
+      - name: Upload Trivy results
+        uses: actions/upload-artifact@v7
+        with:
+          name: trivy-results.sarif

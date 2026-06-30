@@ -1,0 +1,35 @@
+name: Promote main to stage
+run-name: promote main-to-stage ${{ github.sha }}
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  promote:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Configure git
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+
+      - name: Update stage from main (fast-forward only)
+        run: |
+          git fetch origin main stage || true
+          if git show-ref --verify --quiet refs/remotes/origin/stage; then
+            if ! git merge-base --is-ancestor origin/stage origin/main; then
+              echo "::error::Abbruch: stage enthält Commits, die nicht in main sind. Fast-forward nicht möglich."
+              exit 1
+            fi
+          fi
+          git push origin origin/main:refs/heads/stage

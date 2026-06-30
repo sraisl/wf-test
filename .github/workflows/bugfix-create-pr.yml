@@ -1,0 +1,76 @@
+name: Create PR for bugfix
+run-name: create-bugfix-pr-${{ github.ref_name }}
+
+on:
+  push:
+    branches:
+      - bugfix/**
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  create-pr:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout branch
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
+        with:
+          fetch-depth: 0
+
+      - name: Create pull request to stage
+        uses: actions/github-script@v9
+        with:
+          github-token: ${{ secrets.PR_BOT_TOKEN || github.token }}
+          script: |
+            try {
+              const owner = context.repo.owner;
+              const repo = context.repo.repo;
+              const headBranch = context.ref.replace('refs/heads/', '');
+              const baseBranch = 'stage';
+
+              const existing = await github.rest.pulls.list({
+                owner,
+                repo,
+                state: 'open',
+                base: baseBranch,
+                head: `${owner}:${headBranch}`
+              });
+
+              if (existing.data.length > 0) {
+                core.info(`PR already exists: #${existing.data[0].number}`);
+                return;
+              }
+
+              const title = `Bugfix: ${headBranch}`;
+              const body = [
+                `Automatisch erstellter PR für Bugfix-Branch.`,
+                '',
+                `**Branch:** \`${headBranch}\``,
+                `**Ziel:** \`${baseBranch}\``,
+                '',
+                'Bitte vor dem Merge reviewen und Tests bestätigen.'
+              ].join('\n');
+
+              const pr = await github.rest.pulls.create({
+                owner,
+                repo,
+                title,
+                head: headBranch,
+                base: baseBranch,
+                body
+              });
+
+              core.info(`PR created: #${pr.data.number}`);
+            } catch (error) {
+              const message = (error && error.message) ? error.message : String(error);
+              if (message.includes('GitHub Actions is not permitted to create or approve pull requests')) {
+                core.setFailed(
+                  'PR konnte nicht erstellt werden. Aktiviere in GitHub unter Settings -> Actions -> General die Option "Allow GitHub Actions to create and approve pull requests" oder hinterlege ein PAT als Secret PR_BOT_TOKEN.'
+                );
+                return;
+              }
+              throw error;
+            }

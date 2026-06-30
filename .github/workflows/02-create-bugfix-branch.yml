@@ -1,0 +1,33 @@
+name: bugfix branch create
+run-name: bugfix-branch-create${{github.sha }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      jira_id:
+        description: "JIRA-ID (z. B. PROJ-123)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+    create-bugfix-branch:
+        runs-on: ubuntu-latest
+        steps:
+
+        - name: Checkout code
+          uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
+          with:
+            ref: 'stage'
+
+        - name: Create bugfix branch
+          env:
+            JIRA_ID: ${{ github.event.inputs.jira_id }}
+          run: |
+            git config --global user.name "github-actions[bot]"
+            git config --global user.email "github-actions[bot]@users.noreply.github.com"
+            BRANCH_NAME="bugfix/${JIRA_ID}"
+            git checkout -b "$BRANCH_NAME"
+            git push origin "$BRANCH_NAME"

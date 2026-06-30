@@ -1,0 +1,45 @@
+name: Promote stage to prod
+run-name: promote stage-to-prod ${{ github.sha }}
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  promote:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout stage
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
+        with:
+          ref: stage
+          fetch-depth: 0
+
+      - name: Configure git
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+
+      - name: Ensure stage is not behind main
+        run: |
+          git fetch origin main stage
+          if ! git merge-base --is-ancestor origin/main origin/stage; then
+            echo "::error::Abbruch: stage ist hinter main. Bitte stage zuerst mit main synchronisieren."
+            exit 1
+          fi
+
+      - name: Update prod from stage (fast-forward only)
+        run: |
+          git fetch origin stage prod || true
+          if git show-ref --verify --quiet refs/remotes/origin/prod; then
+            if ! git merge-base --is-ancestor origin/prod origin/stage; then
+              echo "::error::Abbruch: prod enthält Commits, die nicht in stage sind. Fast-forward nicht möglich."
+              exit 1
+            fi
+          fi
+          git push origin origin/stage:refs/heads/prod
+
+
